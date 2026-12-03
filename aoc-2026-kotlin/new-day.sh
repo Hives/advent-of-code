@@ -40,7 +40,7 @@ else
     # requires COOKIE to be defined in .env
     source ./.env
     curl "https://adventofcode.com/${year}/day/${day_no_leading_zeroes}/input" \
-      -H "cookie: ${COOKIE}" \
+      -H "cookie: session=${COOKIE}" \
       -o $input_file
 fi;
 
