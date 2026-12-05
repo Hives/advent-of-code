@@ -37,22 +37,28 @@ fun part1(input: String): Int {
     return screens.toSet().sumOf { it.toInt() }
 }
 
-fun part2(input: String): Int {
-    val buttons = parse(input)
-    val produced = mutableSetOf("0")
-    var frontier = setOf("0")
-    while (frontier.isNotEmpty()) {
-        val newFrontier = frontier.flatMap { screen ->
-            buttons.mapNotNull { button ->
-                val newScreen = button.press(screen)
-                if (newScreen.length > 4) null
-                else newScreen
-            }
-        }.toSet() - produced
-        produced.addAll(newFrontier)
-        frontier = newFrontier
-    }
-    return produced.sumOf { it.toInt() }
+fun part2(input: String): Int =
+    findAllProducibleScreens(parse(input), setOf("0"))
+        .sumOf { it.toInt() }
+
+tailrec fun findAllProducibleScreens(
+    buttons: List<Button>,
+    frontier: Set<String>,
+    producible: Set<String> = emptySet()
+): Set<String> {
+    if (frontier.isEmpty()) return producible
+
+    val newFrontier = frontier.flatMap { screen ->
+        buttons.mapNotNull { button ->
+            val newScreen = button.press(screen)
+            if (newScreen.length > 4) null
+            else newScreen
+        }
+    }.toSet() - producible
+
+    val newProducible = producible + newFrontier
+
+    return findAllProducibleScreens(buttons, newFrontier, newProducible)
 }
 
 fun parse(input: String) =
