@@ -11,6 +11,8 @@ else
   day=$2
 fi
 
+day=$(printf "%02d" "$((10#$day))")
+
 echo "Setting up day ${day}, from year ${year}"
 
 day_no_leading_zeroes=$(echo $day | sed 's/^0*//')
