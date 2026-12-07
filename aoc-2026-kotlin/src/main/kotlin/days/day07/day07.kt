@@ -1,5 +1,6 @@
 package days.day07
 
+import days.day07.Description.At
 import lib.Direction
 import lib.Reader
 import lib.Vector
@@ -15,9 +16,9 @@ fun main() {
     val (part1, part2) = Reader("/day07/answers.txt").strings()
     val exampleInput1 = Reader("/day07/example-1.txt").strings()
 
-    time(message = "Part 1") {
-        part1(input)
-    }.checkAnswer(part1)
+//    time(message = "Part 1") {
+//        part1(input)
+//    }.checkAnswer(part1)
 
     part2(input).checkAnswer("asd")
 
@@ -62,7 +63,126 @@ fun part1(input: List<String>): String {
 }
 
 fun part2(input: List<String>): String {
-    TODO()
+    val known = mutableMapOf<String, Vector>()
+    var instructions = input
+
+    instructions = instructions.flatMap { instruction ->
+        when {
+            instruction.matches(fromRegex) -> {
+                val (a, d, b) = fromRegex.matchEntire(instruction)!!.destructured
+                val vInverted = v(d)!! * -1
+                listOf(
+                    instruction,
+                    "$b is ${vInverted.x},${vInverted.y} from $a"
+                )
+            }
+
+            instruction.matches(betweenRegex) -> {
+                val (a, b, c) = betweenRegex.matchEntire(instruction)!!.destructured
+                listOf(
+                    instruction,
+                    "$b is twice $a minus $c",
+                    "$c is twice $a minus $b"
+                )
+            }
+
+            else -> {
+                listOf(instruction)
+            }
+        }
+    }
+
+    println("-------------------")
+
+    repeat(20) {
+
+        instructions = instructions.mapNotNull { instruction ->
+            if (instruction.split(" ")[0] in known) null
+            else {
+                when {
+                    instruction.matches(atRegex) -> {
+                        val (location, a) = atRegex.matchEntire(instruction)!!.destructured
+                        known[location] = v(a)!!
+                        null
+                    }
+
+                    instruction.matches(fromRegex) -> {
+                        val (a, d, b) = fromRegex.matchEntire(instruction)!!.destructured
+                        when {
+                            b in known -> {
+                                known[a] = known[b]!! + v(d)!!
+                                null
+                            }
+
+                            else -> instruction
+                        }
+                    }
+
+                    instruction.matches(betweenRegex) -> {
+                        val (a, b, c) = betweenRegex.matchEntire(instruction)!!.destructured
+                        val bPos = known.getOrDefault(b, null) ?: v(b)
+                        val cPos = known.getOrDefault(c, null) ?: v(c)
+                        if (bPos != null && cPos != null) {
+                            known[a] = Vector((bPos.x + cPos.x) / 2, (bPos.y + cPos.y) / 2)
+                            null
+                        } else {
+                            instruction.let {
+                                if (b in known) it.replace(b, known[b].toString())
+                                else it
+                            }.let {
+                                if (c in known) it.replace(c, known[c].toString())
+                                else it
+                            }
+                        }
+                    }
+
+                    instruction.matches(twiceRegex) -> {
+                        val (a, b, c) = twiceRegex.matchEntire(instruction)!!.destructured
+                        val bPos = known.getOrDefault(b, null) ?: v(b)
+                        val cPos = known.getOrDefault(c, null) ?: v(c)
+                        if (bPos != null && cPos != null) {
+                            known[a] = (bPos * 2) - cPos
+                            null
+                        } else {
+                            instruction.let {
+                                if (b in known) it.replace(b, known[b].toString())
+                                else it
+                            }.let {
+                                if (c in known) it.replace(c, known[c].toString())
+                                else it
+                            }
+                        }
+                    }
+
+                    else -> {
+                        throw Error("Uh oh")
+                    }
+                }
+            }
+        }
+
+
+        println("known: ${known.size}")
+        println("instructions: ${instructions.size}")
+    }
+
+    known.forEach { println(it) }
+    instructions.forEach { println(it) }
+
+    return "asd"
+}
+
+fun v(s: String): Vector? {
+    return if (vectorRegex.matches(s)) {
+        val (a, b) = vectorRegex.matchEntire(s)!!.destructured
+        Vector(a.trim().toLong(), b.trim().toLong())
+    } else {
+        if (s.contains(',')) {
+            s.split(",").let { (x, y) ->
+                Vector(x.toLong(), y.toLong())
+            }
+        } else null
+    }
 }
 
 fun parse(input: List<String>): Map<String, Description> {
@@ -83,14 +203,13 @@ sealed class Description {
         fun from(s: String): Pair<String, Description> {
             return when {
                 atRegex.matches(s) -> {
-                    val (a, x, y) = atRegex.matchEntire(s)!!.destructured
-                    Pair(a, At(Vector(x.toLong(), y.toLong())))
+                    val (a, b) = atRegex.matchEntire(s)!!.destructured
+                    Pair(a, At(v(b)!!))
                 }
 
                 fromRegex.matches(s) -> {
-                    val (a, x, y, b) = fromRegex.matchEntire(s)!!.destructured
-                    val v = Vector(x.toLong(), y.toLong())
-                    Pair(a, From(b, v))
+                    val (a, d, b) = fromRegex.matchEntire(s)!!.destructured
+                    Pair(a, From(b, v(d)!!))
                 }
 
                 betweenRegex.matches(s) -> {
@@ -104,6 +223,8 @@ sealed class Description {
     }
 }
 
-private val atRegex = Regex("""(.*) is at (.*),(.*)""")
-private val fromRegex = Regex("""(.*) is (.*),(.*) from (.*)""")
+private val atRegex = Regex("""(.*) is at (.*)""")
+private val fromRegex = Regex("""(.*) is (.*) from (.*)""")
 private val betweenRegex = Regex("""(.*) is between (.*) and (.*)""")
+private val twiceRegex = Regex("""(.*) is twice (.*) minus (.*)""")
+private val vectorRegex = Regex("""v\{(.*),(.*)}""")
