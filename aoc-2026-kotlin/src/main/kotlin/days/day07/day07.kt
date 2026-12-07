@@ -1,14 +1,12 @@
 package days.day07
 
-import days.day07.Description.At
-import lib.Direction
 import lib.Reader
 import lib.Vector
 import lib.checkAnswer
+import lib.gcd
 import lib.time
-import java.io.File
-import java.text.DecimalFormat
 import kotlin.let
+import kotlin.math.abs
 import kotlin.system.exitProcess
 
 fun main() {
@@ -16,13 +14,9 @@ fun main() {
     val (part1, part2) = Reader("/day07/answers.txt").strings()
     val exampleInput1 = Reader("/day07/example-1.txt").strings()
 
-//    time(message = "Part 1") {
-//        part1(input)
-//    }.checkAnswer(part1)
-
-    part2(input).checkAnswer("asd")
-
-    exitProcess(0)
+    time(message = "Part 1") {
+        part1(input)
+    }.checkAnswer(part1)
 
     time(message = "Part 2") {
         part2(input)
@@ -62,117 +56,79 @@ fun part1(input: List<String>): String {
     return "${shovel.x},${shovel.y}"
 }
 
-fun part2(input: List<String>): String {
-    val known = mutableMapOf<String, Vector>()
-    var instructions = input
+data class Eqn(
+    val coeffs: Map<String, Long>,
+    val rhs: Vector
+)
 
-    instructions = instructions.flatMap { instruction ->
+fun part2(input: List<String>): String {
+    var eqns = input.map { line ->
         when {
-            instruction.matches(fromRegex) -> {
-                val (a, d, b) = fromRegex.matchEntire(instruction)!!.destructured
-                val vInverted = v(d)!! * -1
-                listOf(
-                    instruction,
-                    "$b is ${vInverted.x},${vInverted.y} from $a"
-                )
+            atRegex.matches(line) -> {
+                val (a, b) = atRegex.matchEntire(line)!!.destructured
+                Eqn(mapOf(a to 1), v(b))
             }
 
-            instruction.matches(betweenRegex) -> {
-                val (a, b, c) = betweenRegex.matchEntire(instruction)!!.destructured
-                listOf(
-                    instruction,
-                    "$b is twice $a minus $c",
-                    "$c is twice $a minus $b"
-                )
+            fromRegex.matches(line) -> {
+                val (a, b, c) = fromRegex.matchEntire(line)!!.destructured
+                Eqn(mapOf(a to 1, c to -1), v(b))
+            }
+
+            betweenRegex.matches(line) -> {
+                val (a, b, c) = betweenRegex.matchEntire(line)!!.destructured
+                Eqn(mapOf(a to 2, b to -1, c to -1), Vector(0, 0))
             }
 
             else -> {
-                listOf(instruction)
+                throw Error("Bad instruction: $line")
+            }
+        }
+    }.toMutableList()
+
+    val variables = eqns.flatMap { it.coeffs.keys }.toSet().sorted().reversed().toMutableList()
+
+    while (true) {
+        val v = variables.removeLast()
+        if (v == "X") break
+        val eqnsWithV = eqns.filter { it.coeffs.keys.contains(v) }
+
+        when {
+            eqnsWithV.size == 1 -> {
+                eqns.remove(eqnsWithV.single())
+            }
+
+            eqnsWithV.size > 1 -> {
+                val pivot = eqnsWithV.minBy { it.coeffs.keys.size }
+                eqns.remove(pivot)
+                eqns = eqns.map { e ->
+                    if (e.coeffs.keys.contains(v)) {
+                        val c_p = pivot.coeffs[v]!!
+                        val c_e = e.coeffs[v]!!
+                        val g = gcd(abs(c_p), abs(c_e))
+                        val m_e = c_p / g
+                        val m_p = c_e / g
+                        val vs = (e.coeffs.keys + pivot.coeffs.keys).toSet()
+                        val newE = Eqn(
+                            coeffs = vs.map { key ->
+                                key to (m_e * e.coeffs.getOrDefault(key, 0)) -
+                                        (m_p * pivot.coeffs.getOrDefault(key, 0))
+                            }.filter { it.second != 0L }.toMap(),
+                            rhs = (e.rhs * m_e) - (pivot.rhs * m_p)
+                        )
+                        newE
+                    } else e
+                }.toMutableList()
             }
         }
     }
 
-    println("-------------------")
-
-    repeat(20) {
-
-        instructions = instructions.mapNotNull { instruction ->
-            if (instruction.split(" ")[0] in known) null
-            else {
-                when {
-                    instruction.matches(atRegex) -> {
-                        val (location, a) = atRegex.matchEntire(instruction)!!.destructured
-                        known[location] = v(a)!!
-                        null
-                    }
-
-                    instruction.matches(fromRegex) -> {
-                        val (a, d, b) = fromRegex.matchEntire(instruction)!!.destructured
-                        when {
-                            b in known -> {
-                                known[a] = known[b]!! + v(d)!!
-                                null
-                            }
-
-                            else -> instruction
-                        }
-                    }
-
-                    instruction.matches(betweenRegex) -> {
-                        val (a, b, c) = betweenRegex.matchEntire(instruction)!!.destructured
-                        val bPos = known.getOrDefault(b, null) ?: v(b)
-                        val cPos = known.getOrDefault(c, null) ?: v(c)
-                        if (bPos != null && cPos != null) {
-                            known[a] = Vector((bPos.x + cPos.x) / 2, (bPos.y + cPos.y) / 2)
-                            null
-                        } else {
-                            instruction.let {
-                                if (b in known) it.replace(b, known[b].toString())
-                                else it
-                            }.let {
-                                if (c in known) it.replace(c, known[c].toString())
-                                else it
-                            }
-                        }
-                    }
-
-                    instruction.matches(twiceRegex) -> {
-                        val (a, b, c) = twiceRegex.matchEntire(instruction)!!.destructured
-                        val bPos = known.getOrDefault(b, null) ?: v(b)
-                        val cPos = known.getOrDefault(c, null) ?: v(c)
-                        if (bPos != null && cPos != null) {
-                            known[a] = (bPos * 2) - cPos
-                            null
-                        } else {
-                            instruction.let {
-                                if (b in known) it.replace(b, known[b].toString())
-                                else it
-                            }.let {
-                                if (c in known) it.replace(c, known[c].toString())
-                                else it
-                            }
-                        }
-                    }
-
-                    else -> {
-                        throw Error("Uh oh")
-                    }
-                }
-            }
-        }
-
-
-        println("known: ${known.size}")
-        println("instructions: ${instructions.size}")
+    return eqns.single().let {
+        val c = it.coeffs["X"]!!
+        "${it.rhs.x / c},${it.rhs.y / c}"
     }
-
-    known.forEach { println(it) }
-    instructions.forEach { println(it) }
-
-    return "asd"
 }
 
-fun v(s: String): Vector? {
+fun v(s: String): Vector {
     return if (vectorRegex.matches(s)) {
         val (a, b) = vectorRegex.matchEntire(s)!!.destructured
         Vector(a.trim().toLong(), b.trim().toLong())
@@ -181,7 +137,7 @@ fun v(s: String): Vector? {
             s.split(",").let { (x, y) ->
                 Vector(x.toLong(), y.toLong())
             }
-        } else null
+        } else throw Error("Bad vector: $s")
     }
 }
 

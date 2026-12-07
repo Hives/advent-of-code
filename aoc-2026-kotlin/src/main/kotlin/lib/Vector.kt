@@ -12,6 +12,11 @@ data class Vector(val x: Long, val y: Long) : Comparable<Vector> {
         y = y * n
     )
 
+    operator fun times(n: Long) = Vector(
+        x = x * n,
+        y = y * n
+    )
+
     operator fun plus(other: Vector) = Vector(
         x = this.x + other.x,
         y = this.y + other.y
