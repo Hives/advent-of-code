@@ -4,6 +4,8 @@ import kotlin.math.abs
 import kotlin.math.sign
 
 data class Vector(val x: Long, val y: Long) : Comparable<Vector> {
+    constructor(x: Int, y: Int) : this(x.toLong(), y.toLong())
+
     val manhattanDistance: Long
         get() = abs(x) + abs(y)
 

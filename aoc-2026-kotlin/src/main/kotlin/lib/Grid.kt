@@ -33,7 +33,7 @@ fun <T> Grid<T>.cells() =
         }
     }
 
-fun printy(grid: Grid<Char>, things: Map<Vector, Char>) {
+fun printy(grid: Grid<Char>, things: Map<Vector, Char> = emptyMap()) {
     grid.forEachIndexed { y, row ->
         row.mapIndexed { x, cell ->
             val v = Vector(x.toLong(), y.toLong())
