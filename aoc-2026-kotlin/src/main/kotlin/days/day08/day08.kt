@@ -3,7 +3,6 @@ package days.day08
 import lib.Reader
 import lib.checkAnswer
 import lib.time
-import kotlin.system.exitProcess
 
 fun main() {
     val input = Reader("/day08/input.txt").strings()
