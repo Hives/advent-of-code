@@ -8,7 +8,6 @@ import lib.Vector
 import lib.atOrNull
 import lib.cells
 import lib.checkAnswer
-import lib.printy
 import lib.time
 import kotlin.collections.contains
 import kotlin.system.exitProcess
@@ -19,18 +18,113 @@ fun main() {
     val exampleInput1 = Reader("/day09/example-1.txt").grid()
     val exampleInput2 = Reader("/day09/example-2.txt").grid()
 
-    time(message = "Part 1") {
+    time(message = "Part 1", warmUp = 0, iterations = 2) {
         part1(input)
     }.checkAnswer(part1)
 
-    exitProcess(0)
-
-    time(message = "Part 2") {
+    time(message = "Part 2", warmUp = 0, iterations = 2) {
         part2(input)
     }.checkAnswer(part2)
 }
 
 fun part1(input: Grid<Char>): Long {
+    return getPrintCost(partiallyComplete(input))
+}
+
+fun part2(input: Grid<Char>): Long {
+    val grid = partiallyComplete(input).map { it.toMutableList() }
+
+    val track = grid.cells()
+        .filter { (_, c) -> c == '.' }
+        .map { (v, _) -> Pair<Vector, MutableList<Char>?>(v, null) }
+        .toMutableList()
+
+    var i = 0
+
+    while (i < track.size) {
+        val (v, poss) = track[i]
+        val newPoss = (poss ?: grid.getPlus(v).allPoss()).toMutableList()
+        if (newPoss.isNotEmpty()) {
+            val selected = newPoss.removeLast()
+            grid[v.y.toInt()][v.x.toInt()] = selected
+            track[i] = Pair(v, newPoss)
+
+            val smallLoop = grid.isSmallLoop(v)
+
+            if (!smallLoop) {
+                i += 1
+            }
+        } else {
+            track[i] = Pair(v, newPoss)
+            while (track[i].second?.isEmpty() ?: false) {
+                val (v, _) = track[i]
+                grid[v.y.toInt()][v.x.toInt()] = '.'
+                track[i] = Pair(v, null)
+                i -= 1
+            }
+        }
+    }
+
+    return getPrintCost(grid)
+}
+
+fun Grid<Char>.isSmallLoop(v: Vector): Boolean {
+    if (cells().none { (_, c) -> c == '.' }) return false
+
+    val c = atOrNull(v)
+
+    if (!listOf('J', 'L', 'F', '7', '|', '-').contains(c)) {
+        throw Error("Invoked Grid.isSmallLoop with char $c at $v")
+    }
+    var d: CompassDirection = when {
+        listOf('J', 'L', '|').contains(c) -> CompassDirection.N
+        listOf('F', '7').contains(c) -> CompassDirection.S
+        else -> CompassDirection.E
+    }
+    var current = v
+    while (true) {
+        current += d
+        val c = atOrNull(current)
+        if (current == v) return true
+        if (c == '.') return false
+        if (!listOf('J', 'L', 'F', '7', '|', '-').contains(c)) {
+            throw Error("encountered invalid char $c at $current while looping")
+        }
+        when (c) {
+            'J' -> {
+                d = when (d) {
+                    CompassDirection.S -> CompassDirection.W
+                    CompassDirection.E -> CompassDirection.N
+                    else -> throw Error("Reached char $c by invalid direction $d")
+                }
+            }
+            'F' -> {
+                d = when (d) {
+                    CompassDirection.W -> CompassDirection.S
+                    CompassDirection.N -> CompassDirection.E
+                    else -> throw Error("Reached char $c by invalid direction $d")
+                }
+            }
+            'L' -> {
+                d = when (d) {
+                    CompassDirection.W -> CompassDirection.N
+                    CompassDirection.S -> CompassDirection.E
+                    else -> throw Error("Reached char $c by invalid direction $d")
+                }
+            }
+            '7' -> {
+                d = when (d) {
+                    CompassDirection.E -> CompassDirection.S
+                    CompassDirection.N -> CompassDirection.W
+                    else -> throw Error("Reached char $c by invalid direction $d")
+                }
+            }
+            // '|' & '-' direction stays the same
+        }
+    }
+}
+
+fun partiallyComplete(input: Grid<Char>): Grid<Char> {
     val grid = input.map { it.toMutableList() }
 
     var changed: Boolean
@@ -48,12 +142,12 @@ fun part1(input: Grid<Char>): Long {
         }
     } while (changed)
 
-    return getPrintCost(grid)
+    return grid
 }
 
 fun getPrintCost(grid: Grid<Char>): Long {
     return grid.cells().sumOf { (v, c) ->
-        val base = when(c) {
+        val base = when (c) {
             '|' -> 2
             '-' -> 3
             'F' -> 5
@@ -81,6 +175,60 @@ enum class DirectionStatus {
 }
 
 data class Plus(val center: Char, val up: Char?, val down: Char?, val left: Char?, val right: Char?) {
+    fun allPoss(): List<Char> {
+        val output = mutableListOf<Char>()
+
+        if (listOf(
+                (linksDown + '.').contains(up),
+                (linksUp + '.').contains(down),
+                (blocksRight + '.').contains(left),
+                (blocksLeft + '.').contains(right),
+            ).all { it }
+        ) output += '|'
+
+        if (listOf(
+                (blocksDown + '.').contains(up),
+                (blocksUp + '.').contains(down),
+                (linksLeft + '.').contains(right),
+                (linksRight + '.').contains(left),
+            ).all { it }
+        ) output += '-'
+
+        if (listOf(
+                (linksDown + '.').contains(up),
+                (blocksUp + '.').contains(down),
+                (linksLeft + '.').contains(right),
+                (blocksRight + '.').contains(left),
+            ).all { it }
+        ) output += 'L'
+
+        if (listOf(
+                (linksDown + '.').contains(up),
+                (blocksUp + '.').contains(down),
+                (blocksLeft + '.').contains(right),
+                (linksRight + '.').contains(left),
+            ).all { it }
+        ) output += 'J'
+
+        if (listOf(
+                (blocksDown + '.').contains(up),
+                (linksUp + '.').contains(down),
+                (linksLeft + '.').contains(right),
+                (blocksRight + '.').contains(left),
+            ).all { it }
+        ) output += 'F'
+
+        if (listOf(
+                (blocksDown + '.').contains(up),
+                (linksUp + '.').contains(down),
+                (blocksLeft + '.').contains(right),
+                (linksRight + '.').contains(left),
+            ).all { it }
+        ) output += '7'
+
+        return output
+    }
+
     fun sub(): Char? {
         if (center != '.') return null
 
@@ -123,8 +271,7 @@ data class Plus(val center: Char, val up: Char?, val down: Char?, val left: Char
     }
 }
 
-fun Grid<Char>.getPlus(x: Int, y: Int): Plus {
-    val v = Vector(x, y)
+fun Grid<Char>.getPlus(v: Vector): Plus {
     return Plus(
         center = atOrNull(v)!!,
         up = atOrNull(v + CompassDirection.N),
@@ -134,6 +281,7 @@ fun Grid<Char>.getPlus(x: Int, y: Int): Plus {
     )
 }
 
-fun part2(input: Grid<Char>): Long {
-    TODO()
+fun Grid<Char>.getPlus(x: Int, y: Int): Plus {
+    val v = Vector(x, y)
+    return getPlus(v)
 }
