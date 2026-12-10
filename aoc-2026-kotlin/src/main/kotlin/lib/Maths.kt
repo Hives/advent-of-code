@@ -1,6 +1,8 @@
 package lib
 
-fun List<Int>.product() = fold(1) { acc, n -> acc * n }
+fun Sequence<Int>.product() = fold(1) { acc, n -> acc * n }
+
+fun List<Int>.product() = asSequence().product()
 
 tailrec fun gcd(n1: Long, n2: Long): Long {
     require(n1 >= 0 && n2 >= 0)
