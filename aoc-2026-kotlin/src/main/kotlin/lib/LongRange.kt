@@ -8,6 +8,14 @@ import lib.RangeBoundary.Start
 fun LongRange.shift(n: Long): LongRange =
     (this.first + n)..(this.last + n)
 
+fun LongRange.scale(n: Long): LongRange {
+    return if (n > 0) {
+        (this.first * n)..(this.last * n)
+    } else  {
+        (this.last * n)..(this.first * n)
+    }
+}
+
 fun LongRange.overlap(other: LongRange): LongRange? {
     if (this.first > other.last || this.last < other.first) return null
     val low = max(this.first, other.first)
@@ -46,7 +54,20 @@ fun List<LongRange>.consolidate(): List<LongRange> {
             }
         }
     }
-    return ranges
+    val rangesMerged = mutableListOf<LongRange>()
+    ranges.forEach { next ->
+        if (rangesMerged.isEmpty()) rangesMerged.add(next)
+        else {
+            val prev = rangesMerged.last()
+            if (prev.last + 1 == next.first) {
+                rangesMerged.removeLast()
+                rangesMerged.add(prev.first..next.last)
+            } else {
+                rangesMerged.add(next)
+            }
+        }
+    }
+    return rangesMerged
 }
 
 private sealed class RangeBoundary(open val value: Long) : Comparable<RangeBoundary> {

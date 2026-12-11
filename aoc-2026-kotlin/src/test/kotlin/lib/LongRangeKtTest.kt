@@ -133,5 +133,12 @@ class LongRangeKtTest {
             val range2 = 3L..5L
             assertThat(listOf(range1, range2).consolidate()).isEqualTo(listOf(3L..5L))
         }
+
+        @Test
+        fun `adjacent ranges merge`() {
+            val range1 = 1L..5L
+            val range2 = 6L..10L
+            assertThat(listOf(range1, range2).consolidate()).isEqualTo(listOf(1L..10L))
+        }
     }
 }
