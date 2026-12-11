@@ -10,7 +10,7 @@ fun main() {
     val (part1, part2) = Reader("/day11/answers.txt").longs()
     val exampleInput1 = Reader("/day11/example-1.txt").strings()
 
-    part2(exampleInput1).checkAnswer(-1)
+    part2(input).checkAnswer(-1)
 
     exitProcess(0)
 
@@ -26,9 +26,17 @@ fun main() {
 fun part1(input: List<String>) =
     parse(input).fold(2026L) { acc, f -> f(acc) }
 
-fun part2(input: List<String>) =
-    parseReverse(input)
-        .fold(setOf(2026L)) { acc, f -> f(acc) }.size
+fun part2(input: List<String>) {
+    val insts = parseReverse(input)
+
+    var i = 0
+    var current = setOf(2026L)
+    repeat(25) {
+        println("i: $i, current: $current")
+        current = insts[i](current)
+        i += 1
+    }
+}
 
 fun parse(input: List<String>): List<(Long) -> Long> =
     input.map { line ->
