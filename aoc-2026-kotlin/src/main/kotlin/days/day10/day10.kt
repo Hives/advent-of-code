@@ -4,10 +4,12 @@ import lib.CompassDirection
 import lib.Grid
 import lib.Reader
 import lib.Vector
+import lib.aStar2
 import lib.atOrNull
 import lib.cells
 import lib.checkAnswer
 import lib.time
+import java.util.PriorityQueue
 import kotlin.system.exitProcess
 
 fun main() {
@@ -19,99 +21,59 @@ fun main() {
         part1(input)
     }.checkAnswer(part1)
 
-    time(message = "Part 2", iterations = 1, warmUp = 0) {
+    time(message = "Part 2", iterations = 10, warmUp = 10) {
         part2(input)
     }.checkAnswer(part2)
 }
 
-fun part1(input: String): Long {
-    val grids = parse(input)
-    return grids.map { solve(it).toLong() }
-        .fold(1L) { acc, n -> acc * n }
-}
+fun part1(input: String) =
+    solve(input, ::solveGridPart1)
 
-fun solve(grid: Grid<Char>): Int {
+fun part2(input: String) =
+    solve(input, ::solveGridPart2)
+
+fun solve(
+    input: String,
+    solveGrid: (Grid<Char>) -> Int
+) =
+    parse(input)
+        .map(solveGrid)
+        .fold(1L) { acc, n -> acc * n }
+
+fun solveGridPart1(grid: Grid<Char>): Int {
     val starts = grid.cells().filter { (_, c) -> c == '@' }.map { (v, _) -> v }
     val ends = grid.cells().filter { (_, c) -> c == 'S' }.map { (v, _) -> v }
+
+    fun findNeighbours(current: Vector) = current.neighbours.filter {
+        walkableSquares.contains(grid.atOrNull(it))
+    }.map { it to 1 }
+
     return starts.zip(ends).sumOf { (start, end) ->
-        aStar(grid, start, end)
+        val distanceFromEnd = mutableMapOf(end to 0)
+        var frontier = setOf(end)
+        var d = 0
+        while (frontier.isNotEmpty()) {
+            d += 1
+            val newFrontier = frontier.flatMap { v ->
+                v.neighbours.filter { neighbour ->
+                    listOf('.', '@').contains(grid.atOrNull(neighbour)) &&
+                            !distanceFromEnd.contains(neighbour)
+                }
+            }.toSet()
+            newFrontier.forEach { distanceFromEnd[it] = d }
+            frontier = newFrontier
+        }
+
+        fun h(v: Vector) = distanceFromEnd[v]!!
+
+        aStar2(start, end, ::h, ::findNeighbours).size - 1
     }
 }
 
-fun aStar(grid: Grid<Char>, start: Vector, end: Vector): Int {
-    val ds = mutableMapOf(end to 0)
-    var frontier = setOf(end)
-    var d = 0
-    while (frontier.isNotEmpty()) {
-        d += 1
-        val newFrontier = frontier.flatMap { v ->
-            v.neighbours.filter { neighbour ->
-                listOf('.', '@').contains(grid.atOrNull(neighbour)) &&
-                        !ds.contains(neighbour)
-            }
-        }.toSet()
-        newFrontier.forEach { ds[it] = d }
-        frontier = newFrontier
-    }
-
-    fun h(v: Vector) = ds[v]!!
-
-    val openSet = mutableSetOf(start)
-    val cameFrom = mutableMapOf<Vector, Vector>()
-    val gScore = mutableMapOf(start to 0)
-    val fScore = mutableMapOf(start to h(start))
-
-    fun reconstructPath(v: Vector): List<Vector> {
-        val path = mutableListOf(v)
-        var current = v
-        while (current in cameFrom.keys) {
-            current = cameFrom[current]!!
-            path.add(current)
-        }
-        return path.reversed()
-    }
-
-    while (openSet.isNotEmpty()) {
-        val current = openSet.minBy {
-            fScore.getOrDefault(it, infinity)
-        }
-
-        if (current == end) return reconstructPath(current).size - 1
-
-        openSet.remove(current)
-
-        val neighbours = current.neighbours.filter {
-            listOf('.', 'S').contains(grid.atOrNull(it))
-        }
-
-        neighbours.forEach { neighbour ->
-            val tentativeGScore = gScore.getOrDefault(current, infinity) + 1
-            if (tentativeGScore < gScore.getOrDefault(neighbour, infinity)) {
-                cameFrom[neighbour] = current
-                gScore[neighbour] = tentativeGScore
-                fScore[neighbour] = tentativeGScore + h(neighbour)
-                openSet.add(neighbour)
-            }
-        }
-    }
-
-    throw Error("Ran out of points to look at?!")
-}
-
-fun part2(input: String): Long {
-    val grids = parse(input)
-    return grids.map { solve2(it).toLong().also { println(it) } }
-        .fold(1L) { acc, n -> acc * n }
-}
-
-fun solve2(grid: Grid<Char>): Int {
+fun solveGridPart2(grid: Grid<Char>): Int {
     val starts = grid.cells().filter { (_, c) -> c == '@' }.map { (v, _) -> v }.toList()
     val ends = grid.cells().filter { (_, c) -> c == 'S' }.map { (v, _) -> v }.toList()
-    return aStar2(grid, starts, ends)
-}
 
-
-fun aStar2(grid: Grid<Char>, starts: List<Vector>, ends: List<Vector>): Int {
     val distancesFromEnds = ends.map { end ->
         val ds = mutableMapOf(end to 0)
         var frontier = setOf(end)
@@ -130,53 +92,21 @@ fun aStar2(grid: Grid<Char>, starts: List<Vector>, ends: List<Vector>): Int {
         ds
     }
 
-    fun h(vs: List<Vector>) = vs.zip(distancesFromEnds)
-        .maxOf { (v, ds) -> ds[v]!! }
+    fun h(vs: List<Vector>) =
+        vs.zip(distancesFromEnds)
+            .maxOf { (v, ds) -> ds[v]!! }
 
-    val openSet = mutableSetOf(starts)
-    val cameFrom = mutableMapOf<List<Vector>, List<Vector>>()
-    val gScore = mutableMapOf(starts to 0)
-    val fScore = mutableMapOf(starts to h(starts))
-
-    fun reconstructPath(v: List<Vector>): List<List<Vector>> {
-        val path = mutableListOf(v)
-        var current = v
-        while (current in cameFrom.keys) {
-            current = cameFrom[current]!!
-            path.add(current)
-        }
-        return path.reversed()
-    }
-
-    while (openSet.isNotEmpty()) {
-        val current = openSet.minBy {
-            fScore.getOrDefault(it, infinity)
-        }
-
-        if (current == ends) return reconstructPath(current).size - 1
-
-        openSet.remove(current)
-
-        val neighbours = CompassDirection.entries.map { d ->
+    fun findNeighbours(current: List<Vector>): List<Pair<List<Vector>, Int>> {
+        return CompassDirection.entries.map { d ->
             current.map { v ->
                 val newV = v + d
-                if (listOf('.', 'S', '@').contains(grid.atOrNull(newV))) newV
+                if (walkableSquares.contains(grid.atOrNull(newV))) newV
                 else v
-            }
-        }
-
-        neighbours.forEach { neighbour ->
-            val tentativeGScore = gScore.getOrDefault(current, infinity) + 1
-            if (tentativeGScore < gScore.getOrDefault(neighbour, infinity)) {
-                cameFrom[neighbour] = current
-                gScore[neighbour] = tentativeGScore
-                fScore[neighbour] = tentativeGScore + h(neighbour)
-                openSet.add(neighbour)
-            }
+            } to 1
         }
     }
 
-    throw Error("Ran out of points to look at?!")
+    return aStar2(starts, ends, ::h, ::findNeighbours).size - 1
 }
 
 fun parse(input: String): List<Grid<Char>> =
@@ -184,4 +114,4 @@ fun parse(input: String): List<Grid<Char>> =
         block.lines().map(String::toList)
     }
 
-private val infinity = Int.MAX_VALUE
+private val walkableSquares = listOf('.', 'S', '@')
