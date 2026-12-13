@@ -44,12 +44,12 @@ fun solveGridPart1(grid: Grid<Char>): Int {
 
     fun findNeighbours(current: Vector) = current.neighbours.filter {
         walkableSquares.contains(grid.atOrNull(it))
-    }.map { it to 1 }
+    }.map { it to 1L }
 
     return starts.zip(ends).sumOf { (start, end) ->
-        val distanceFromEnd = mutableMapOf(end to 0)
+        val distanceFromEnd = mutableMapOf(end to 0L)
         var frontier = setOf(end)
-        var d = 0
+        var d = 0L
         while (frontier.isNotEmpty()) {
             d += 1
             val newFrontier = frontier.flatMap { v ->
@@ -93,16 +93,16 @@ fun solveGridPart2(grid: Grid<Char>): Int {
     fun h(vs: List<Vector>) =
         vs.zip(distancesFromEnds)
             .maxOf { (v, ds) -> ds[v]!! }
+            .toLong()
 
-    fun findNeighbours(current: List<Vector>): List<Pair<List<Vector>, Int>> {
-        return CompassDirection.entries.map { d ->
+    fun findNeighbours(current: List<Vector>) =
+        CompassDirection.entries.map { d ->
             current.map { v ->
                 val newV = v + d
                 if (walkableSquares.contains(grid.atOrNull(newV))) newV
                 else v
-            } to 1
+            } to 1L
         }
-    }
 
     return aStar(starts, ends, ::h, ::findNeighbours).size - 1
 }

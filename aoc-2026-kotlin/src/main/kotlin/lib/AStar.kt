@@ -29,20 +29,20 @@ import java.util.PriorityQueue
 fun <T> aStar(
     start: T,
     end: T,
-    h: (T) -> Int,
-    findNeighbours: (T) -> List<Pair<T, Int>>
-): List<Pair<T, Int>> {
+    h: (T) -> Long,
+    findNeighbours: (T) -> List<Pair<T, Long>>
+): List<Pair<T, Long>> {
     // state -> (previous state, cost of the step from it)
-    val cameFrom = mutableMapOf<T, Pair<T, Int>>()
-    val gScore = mutableMapOf(start to 0)
+    val cameFrom = mutableMapOf<T, Pair<T, Long>>()
+    val gScore = mutableMapOf(start to 0L)
     val fScore = mutableMapOf(start to h(start))
-    val openSet2 = PriorityQueue<Pair<T, Int>>(
+    val openSet2 = PriorityQueue<Pair<T, Long>>(
         compareBy { it.second }
     )
     openSet2.add(Pair(start, h(start)))
 
-    fun reconstructPath(v: T): List<Pair<T, Int>> {
-        val path = mutableListOf<Pair<T, Int>>()
+    fun reconstructPath(v: T): List<Pair<T, Long>> {
+        val path = mutableListOf<Pair<T, Long>>()
         var current = v
         while (true) {
             val (previous, cost) = cameFrom[current] ?: break
@@ -74,4 +74,4 @@ fun <T> aStar(
     throw Error("Ran out of points to look at?!")
 }
 
-private val infinity = Int.MAX_VALUE
+private val infinity = Long.MAX_VALUE
