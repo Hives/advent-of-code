@@ -26,7 +26,7 @@ import java.util.PriorityQueue
  *   that is also `size - 1`.
  * @throws Error if [end] cannot be reached from [start].
  */
-fun <T> aStar2(
+fun <T> aStar(
     start: T,
     end: T,
     h: (T) -> Int,

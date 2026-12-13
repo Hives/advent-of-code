@@ -4,13 +4,11 @@ import lib.CompassDirection
 import lib.Grid
 import lib.Reader
 import lib.Vector
-import lib.aStar2
+import lib.aStar
 import lib.atOrNull
 import lib.cells
 import lib.checkAnswer
 import lib.time
-import java.util.PriorityQueue
-import kotlin.system.exitProcess
 
 fun main() {
     val input = Reader("/day10/input.txt").string()
@@ -66,7 +64,7 @@ fun solveGridPart1(grid: Grid<Char>): Int {
 
         fun h(v: Vector) = distanceFromEnd[v]!!
 
-        aStar2(start, end, ::h, ::findNeighbours).size - 1
+        aStar(start, end, ::h, ::findNeighbours).size - 1
     }
 }
 
@@ -106,7 +104,7 @@ fun solveGridPart2(grid: Grid<Char>): Int {
         }
     }
 
-    return aStar2(starts, ends, ::h, ::findNeighbours).size - 1
+    return aStar(starts, ends, ::h, ::findNeighbours).size - 1
 }
 
 fun parse(input: String): List<Grid<Char>> =
