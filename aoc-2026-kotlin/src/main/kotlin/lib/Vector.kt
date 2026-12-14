@@ -19,6 +19,26 @@ data class Vector(val x: Long, val y: Long) : Comparable<Vector> {
         y = y * n
     )
 
+    operator fun div(n: Int) = Vector(
+        x = x / n,
+        y = y / n
+    )
+
+    operator fun div(n: Long) = Vector(
+        x = x / n,
+        y = y / n
+    )
+
+    operator fun rem(n: Int) = Vector(
+        x = x % n,
+        y = y % n
+    )
+
+    operator fun rem(n: Long) = Vector(
+        x = x % n,
+        y = y % n
+    )
+
     operator fun plus(other: Vector) = Vector(
         x = this.x + other.x,
         y = this.y + other.y
