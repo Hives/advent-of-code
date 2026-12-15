@@ -62,32 +62,23 @@ fun parseReverse(
         val (_, expr) = line.split(" = ")
         val exprParts = expr.split(" ")
 
-        if (exprParts[1] == "+") {
-            // addition
-            val n = exprParts[2].toLong()
-            fun(accs: List<LongRange>): List<LongRange> {
-                return accs.flatMap { accRange ->
-                    val transformedAccRange = accRange.shift(-1 * n)
-                    when (exprParts.size) {
-                        3 -> listOf(transformedAccRange)
-                        7 -> smoosh(accRange, transformedAccRange, exprParts[5], exprParts[6].toLong())
-                        else -> throw Error("Woah mama")
-                    }
-                }.consolidate()
-            }
-        } else {
-            // subtraction
-            val n = exprParts[0].toLong()
-            fun(accs: List<LongRange>): List<LongRange> {
-                return accs.flatMap { accRange ->
-                    val transformedAccRange = accRange.scale(-1).shift(n)
-                    when (exprParts.size) {
-                        3 -> listOf(transformedAccRange)
-                        7 -> smoosh(accRange, transformedAccRange, exprParts[5], exprParts[6].toLong())
-                        else -> throw Error("Woah mama 2")
-                    }
-                }.consolidate()
-            }
+        fun(accs: List<LongRange>): List<LongRange> {
+            val transform: (LongRange) -> LongRange =
+                if (exprParts[1] == "+") {
+                    // addition
+                    { it.shift(-1 * exprParts[2].toLong()) }
+                } else {
+                    // subtraction
+                    { it.scale(-1).shift(exprParts[0].toLong()) }
+                }
+            return accs.flatMap { accRange ->
+                val transformedAccRange = transform(accRange)
+                when (exprParts.size) {
+                    3 -> listOf(transformedAccRange)
+                    7 -> smoosh(accRange, transformedAccRange, exprParts[5], exprParts[6].toLong())
+                    else -> throw Error("Woah mama")
+                }
+            }.consolidate()
         }
     }.reversed()
 
